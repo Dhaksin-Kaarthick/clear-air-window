@@ -1,0 +1,29 @@
+{
+  "grounds": [
+    {
+      "ground_id": "G001",
+      "ground_name": "Main Campus Oval",
+      "latitude": 28.686,
+      "longitude": 77.21
+    },
+    {
+      "ground_id": "G002",
+      "ground_name": "East City Cricket Ground",
+      "latitude": 28.65,
+      "longitude": 77.32
+    },
+    {
+      "ground_id": "G003",
+      "ground_name": "West City Practice Ground",
+      "latitude": 28.71,
+      "longitude": 77.1
+    },
+    {
+      "ground_id": "G004",
+      "ground_name": "South Ridge Ground",
+      "latitude": 28.42,
+      "longitude": 76.85
+    }
+  ],
+  "count": 4
+}

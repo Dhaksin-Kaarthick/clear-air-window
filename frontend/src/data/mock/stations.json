@@ -1,0 +1,40 @@
+{
+  "stations": [
+    {
+      "station_id": "S001",
+      "station_name": "Rajendra Nagar Monitoring Station",
+      "latitude": 28.689,
+      "longitude": 77.211,
+      "provider": "openaq"
+    },
+    {
+      "station_id": "S002",
+      "station_name": "Patel Nagar Monitoring Station",
+      "latitude": 28.682,
+      "longitude": 77.203,
+      "provider": "openaq"
+    },
+    {
+      "station_id": "S003",
+      "station_name": "Karol Bagh Monitoring Station",
+      "latitude": 28.676,
+      "longitude": 77.222,
+      "provider": "openaq"
+    },
+    {
+      "station_id": "S004",
+      "station_name": "Dwarka Sector 8 Monitoring Station",
+      "latitude": 28.59,
+      "longitude": 77.06,
+      "provider": "openaq"
+    },
+    {
+      "station_id": "S005",
+      "station_name": "Pusa Road Monitoring Station",
+      "latitude": 28.6905,
+      "longitude": 77.1985,
+      "provider": "openaq"
+    }
+  ],
+  "count": 5
+}
