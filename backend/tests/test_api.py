@@ -237,7 +237,7 @@ def test_readings_endpoint_includes_station_info_and_staleness() -> None:
     assert filtered_body["readings"][0]["station_id"] == "S-SYNTH-2"
 
 
-def test_recommendations_placeholder_and_custom_engine_integration() -> None:
+def test_recommendations_placeholder_and_custom_engine_integration(monkeypatch: Any) -> None:
     """Test 8: Recommendation interface returns placeholder when absent and integrates cleanly when provided."""
     settings = _test_settings()
     db = DynamoDBClient(settings=settings, dynamodb_resource=FakeDynamoResource(settings))
@@ -245,12 +245,14 @@ def test_recommendations_placeholder_and_custom_engine_integration() -> None:
     _seed_sample_data(db, now)
 
     # Without teammate module -> clearly labelled placeholder with real station distances and ages
+    monkeypatch.setenv("RECOMMENDATION_ENGINE_MODULE", "recommendation._missing_for_placeholder_test")
     placeholder_resp = route_request(
         _api_event("GET", "/recommendations"),
         settings=settings,
         db_client=db,
         reference_time=now,
     )
+    monkeypatch.delenv("RECOMMENDATION_ENGINE_MODULE", raising=False)
     assert placeholder_resp["statusCode"] == 200
     placeholder_body = json.loads(placeholder_resp["body"])
     assert placeholder_body["engine_status"] == "placeholder"
