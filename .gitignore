@@ -1,0 +1,17 @@
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# AWS SAM & local environment files
+.aws-sam/
+.env
+.env.*
+samconfig.toml
+
+# OS / editor noise
+.DS_Store
+*.swp

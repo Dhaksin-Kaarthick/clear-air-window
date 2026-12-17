@@ -1,0 +1,245 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Clear Air Window - AWS Serverless Backend (Python 3.12, Lambda, DynamoDB,
+  EventBridge, API Gateway, CloudWatch).
+
+Parameters:
+  CollectionSchedule:
+    Type: String
+    Default: rate(15 minutes)
+    Description: EventBridge schedule expression for periodic air-quality collection.
+  OpenAqBaseUrl:
+    Type: String
+    Default: https://api.openaq.org/v3
+    Description: Base URL for the OpenAQ v3 API.
+  OpenAqApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Optional OpenAQ API key (leave blank if using OpenAqSecretArn).
+  OpenAqSecretArn:
+    Type: String
+    Default: ""
+    Description: Optional AWS Secrets Manager ARN holding the OpenAQ API key.
+  SearchLatitude:
+    Type: Number
+    Default: 28.6863
+    Description: Center latitude for nearby monitoring station lookup.
+  SearchLongitude:
+    Type: Number
+    Default: 77.2110
+    Description: Center longitude for nearby monitoring station lookup.
+  SearchRadiusMeters:
+    Type: Number
+    Default: 25000
+    MinValue: 1000
+    MaxValue: 25000
+    Description: Search radius in meters around the campus coordinates (OpenAQ max 25000).
+  MaxReadingAgeMinutes:
+    Type: Number
+    Default: 180
+    Description: Threshold in minutes after which a measurement is flagged as stale.
+  AllowedOrigin:
+    Type: String
+    Default: "*"
+    Description: CORS Allow-Origin value for the React frontend.
+  LogRetentionDays:
+    Type: Number
+    Default: 7
+    Description: CloudWatch Logs retention period in days.
+
+Conditions:
+  HasOpenAqSecretArn: !Not [!Equals [!Ref OpenAqSecretArn, ""]]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures:
+      - x86_64
+    CodeUri: .
+    MemorySize: 256
+    Timeout: 30
+    Environment:
+      Variables:
+        STATIONS_TABLE: !Ref StationsTable
+        READINGS_TABLE: !Ref ReadingsTable
+        GROUNDS_TABLE: !Ref GroundsTable
+        MAX_READING_AGE_MINUTES: !Ref MaxReadingAgeMinutes
+        LOG_LEVEL: INFO
+
+Resources:
+  StationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-stations"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: station_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: station_id
+          KeyType: HASH
+
+  ReadingsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-readings"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: station_id
+          AttributeType: S
+        - AttributeName: timestamp
+          AttributeType: S
+      KeySchema:
+        - AttributeName: station_id
+          KeyType: HASH
+        - AttributeName: timestamp
+          KeyType: RANGE
+
+  GroundsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-grounds"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: ground_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: ground_id
+          KeyType: HASH
+
+  ClearAirApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub "${AWS::StackName}-api"
+      StageName: prod
+      Cors:
+        AllowMethods: "'GET,OPTIONS'"
+        AllowHeaders: "'Content-Type,Authorization'"
+        AllowOrigin: !Sub "'${AllowedOrigin}'"
+
+  CollectorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-collector"
+      Description: Fetches and normalizes air-quality station readings on a schedule.
+      Handler: collector.lambda_function.lambda_handler
+      Environment:
+        Variables:
+          AQ_API_PROVIDER: openaq
+          OPENAQ_BASE_URL: !Ref OpenAqBaseUrl
+          OPENAQ_API_KEY: !Ref OpenAqApiKey
+          OPENAQ_SECRET_ARN: !Ref OpenAqSecretArn
+          AQ_SEARCH_LATITUDE: !Ref SearchLatitude
+          AQ_SEARCH_LONGITUDE: !Ref SearchLongitude
+          AQ_SEARCH_RADIUS_M: !Ref SearchRadiusMeters
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt StationsTable.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:PutItem
+              Resource: !GetAtt ReadingsTable.Arn
+        - !If
+          - HasOpenAqSecretArn
+          - Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - secretsmanager:GetSecretValue
+                Resource: !Ref OpenAqSecretArn
+          - !Ref AWS::NoValue
+      Events:
+        ScheduledCollection:
+          Type: Schedule
+          Properties:
+            Name: !Sub "${AWS::StackName}-aq-collection-schedule"
+            Description: Periodically triggers air-quality data collection.
+            Schedule: !Ref CollectionSchedule
+            Enabled: true
+
+  CollectorLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${CollectorFunction}"
+      RetentionInDays: !Ref LogRetentionDays
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-api"
+      Description: Serves stations, grounds, readings, and ground recommendations via API Gateway.
+      Handler: api.lambda_function.lambda_handler
+      Environment:
+        Variables:
+          ALLOWED_ORIGIN: !Ref AllowedOrigin
+          RECOMMENDATION_ENGINE_MODULE: recommendation.engine
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+                - dynamodb:Scan
+              Resource:
+                - !GetAtt StationsTable.Arn
+                - !GetAtt ReadingsTable.Arn
+                - !GetAtt GroundsTable.Arn
+      Events:
+        GetStations:
+          Type: Api
+          Properties:
+            RestApiId: !Ref ClearAirApi
+            Path: /stations
+            Method: GET
+        GetGrounds:
+          Type: Api
+          Properties:
+            RestApiId: !Ref ClearAirApi
+            Path: /grounds
+            Method: GET
+        GetReadings:
+          Type: Api
+          Properties:
+            RestApiId: !Ref ClearAirApi
+            Path: /readings
+            Method: GET
+        GetRecommendations:
+          Type: Api
+          Properties:
+            RestApiId: !Ref ClearAirApi
+            Path: /recommendations
+            Method: GET
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${ApiFunction}"
+      RetentionInDays: !Ref LogRetentionDays
+
+Outputs:
+  ApiBaseUrl:
+    Description: Base invoke URL for the Clear Air Window REST API.
+    Value: !Sub "https://${ClearAirApi}.execute-api.${AWS::Region}.amazonaws.com/prod"
+  StationsTableName:
+    Description: DynamoDB table storing monitoring station metadata.
+    Value: !Ref StationsTable
+  ReadingsTableName:
+    Description: DynamoDB table storing time-series pollutant readings.
+    Value: !Ref ReadingsTable
+  GroundsTableName:
+    Description: DynamoDB table storing campus cricket grounds.
+    Value: !Ref GroundsTable
+  CollectorFunctionName:
+    Description: Name of the scheduled collector Lambda function.
+    Value: !Ref CollectorFunction
+  ApiFunctionName:
+    Description: Name of the API Gateway backend Lambda function.
+    Value: !Ref ApiFunction
