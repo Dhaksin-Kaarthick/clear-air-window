@@ -29,7 +29,7 @@ interface Series {
 const WIDTH = 660;
 const HEIGHT = 310;
 const MARGIN = { top: 22, right: 22, bottom: 38, left: 46 };
-const LINE_COLORS = ['#c8ff3e', '#55d6ff', '#ffc233', '#ff6b6b', '#c08bff', '#3ddc84', '#ff9de2'];
+const LINE_COLORS = ['#ff4b5c', '#8fe36b', '#ffb648', '#f7f2e2', '#4fd6c4', '#ff8fb3', '#c9e85a'];
 
 function buildSeries(readings: Reading[], stations: Station[], stationIds: string[]): Series[] {
   const wanted = stationIds.length > 0 ? new Set(stationIds) : null;

@@ -2,11 +2,11 @@
 
 React + TypeScript (Vite) briefing app for comparing cricket grounds and practice-time windows from nearby air-quality stations.
 
-The look is a **night stadium scoreboard**: condensed scoreboard numerals, mono labels, bright pitch-light lime on near-black, and a 24-hour air clock that shows the recommended practice window as an arc. It has five views: **Briefing**, **Grounds**, **Map**, **Trends** and **Method**.
+The look is a **watermelon scoreboard**: a dark rind-green night ground, flesh-red accents, seed-brown ink, pale pith text and two rind greens for data. Type is a wide display face (Unbounded) over mono labels (Space Mono) and body text (Instrument Sans). It adds film grain, a rind-to-flesh colour strip, soft glows and a shine sweep on hover. The 24-hour air clock shows the recommended practice window as a red arc. It has five views: **Briefing**, **Grounds**, **Map**, **Trends** and **Method**.
 
 ## Features
 
-- **Briefing:** the call for the selected ground, a 24-hour air clock (lime arc = practice window, inner arc = AQI, blue dot = now), key stats strip, a **Day ribbon** of hourly air for today (average of the stations used; future hours are not forecast), practice windows, the ground board and links to the other views.
+- **Briefing:** the call for the selected ground, a 24-hour air clock (red arc = practice window, inner arc = AQI, green dot = now), key stats strip, a **Day ribbon** of hourly air for today (average of the stations used; future hours are not forecast), practice windows, the ground board and links to the other views.
 - **Grounds:** scoreboard cards for every ground (rank, AQI, category, confidence, window, latest reading, station count, stale note), plus practice windows and an at-a-glance panel for the selected ground.
 - **Map:** SVG map of grounds and monitoring stations with "All grounds" / "Selected ground" zoom, rank circles, freshness rings, dashed links to the stations used, hover and focus tooltips, keyboard selection and a station strip with latest AQI and age.
 - **Trends:** per-station AQI trend chart (CPCB sub-index from PM2.5 and PM10), suitable-limit band (AQI 0–100), dashed ground-estimate line, clickable legend and point tooltips.
@@ -69,7 +69,7 @@ The mock adapter (`src/api/mock.ts`) shifts the stored timestamps to the current
 
 ```text
 frontend/
-├── index.html                    # fonts (Barlow Condensed, IBM Plex Mono, Inter) and favicon
+├── index.html                    # fonts (Unbounded, Space Mono, Instrument Sans) and favicon
 ├── package.json
 ├── vite.config.ts
 ├── tsconfig.json
@@ -112,5 +112,5 @@ frontend/
 - The map is a simple latitude/longitude projection drawn with SVG. It does not load map tiles, so it works offline.
 - A ground without usable stations shows "Insufficient data", "Not ranked" and an explicit empty state. The UI never shows a fake AQI.
 - Future practice windows show "Insufficient data" unless the backend supplies forecast or historical pattern data.
-- Fonts load from Google Fonts; without internet the app falls back to system condensed/sans/mono fonts and still works.
+- Fonts load from Google Fonts; without internet the app falls back to system display/sans/mono fonts and still works.
 - Decision-support guidance is not medical advice.

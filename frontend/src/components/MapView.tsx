@@ -165,7 +165,7 @@ export default function MapView({
   // Station labels near a ground are stacked under that ground so they do not overlap its circle.
   const stationLabelLayout = useMemo(() => {
     const counter = new Map<string, number>();
-    const layout: Record<string, { x: number; y: number; anchor: 'start' | 'middle' }> = {};
+    const layout: Record<string, { x: number; y: number; anchor: 'start' | 'middle' | 'end' }> = {};
     for (const station of visibleStations) {
       const point = projection.project(station.latitude, station.longitude);
       const near = visibleGrounds
@@ -175,9 +175,9 @@ export default function MapView({
         const index = counter.get(near.ground.ground_id) ?? 0;
         counter.set(near.ground.ground_id, index + 1);
         layout[station.station_id] = {
-          x: near.p.x,
+          x: near.p.x - 22,
           y: near.p.y + 31 + index * 12.5,
-          anchor: 'middle',
+          anchor: 'end',
         };
       } else {
         layout[station.station_id] = { x: point.x + 11, y: point.y + 3.4, anchor: 'start' };
