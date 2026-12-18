@@ -29,7 +29,7 @@ interface Series {
 const WIDTH = 660;
 const HEIGHT = 310;
 const MARGIN = { top: 22, right: 22, bottom: 38, left: 46 };
-const LINE_COLORS = ['#0e8a7d', '#c9821c', '#8b6cf0', '#e0526b', '#3b9fe0', '#7ba82e', '#c56ad6'];
+const LINE_COLORS = ['#c8ff3e', '#55d6ff', '#ffc233', '#ff6b6b', '#c08bff', '#3ddc84', '#ff9de2'];
 
 function buildSeries(readings: Reading[], stations: Station[], stationIds: string[]): Series[] {
   const wanted = stationIds.length > 0 ? new Set(stationIds) : null;
@@ -125,7 +125,7 @@ export default function AqiTrendChart({
   );
 
   const estimateLabelY = estimate !== null ? (estimate <= 100 ? yFor(estimate) - 9 : yFor(estimate) + 18) : 0;
-  const estimateLabelWidth = estimate !== null ? 116 + String(estimate).length * 7 : 0;
+  const estimateLabelWidth = estimate !== null ? 136 + String(estimate).length * 7 : 0;
 
   return (
     <div className="chart-wrap">
@@ -196,32 +196,6 @@ export default function AqiTrendChart({
           Suitable limit · AQI 100
         </text>
 
-        {/* Selected ground estimate reference line */}
-        {estimate !== null && (
-          <g>
-            <line
-              x1={MARGIN.left}
-              x2={WIDTH - MARGIN.right}
-              y1={yFor(estimate)}
-              y2={yFor(estimate)}
-              stroke="var(--ink)"
-              strokeWidth="1.5"
-              strokeDasharray="7 3"
-            />
-            <rect
-              x={MARGIN.left + 8}
-              y={estimateLabelY - 12}
-              width={estimateLabelWidth}
-              height="17"
-              rx="2"
-              fill="var(--ink)"
-            />
-            <text x={MARGIN.left + 16} y={estimateLabelY} className="chart-estimate-label">
-              Ground estimate · AQI {estimate}
-            </text>
-          </g>
-        )}
-
         {xTicks.map((t, index) => (
           <text
             key={`x-${index}`}
@@ -273,6 +247,32 @@ export default function AqiTrendChart({
             </g>
           );
         })}
+
+        {/* Selected ground estimate reference line and label (drawn above the lines) */}
+        {estimate !== null && (
+          <g>
+            <line
+              x1={MARGIN.left}
+              x2={WIDTH - MARGIN.right}
+              y1={yFor(estimate)}
+              y2={yFor(estimate)}
+              stroke="var(--ink)"
+              strokeWidth="1.5"
+              strokeDasharray="7 3"
+            />
+            <rect
+              x={MARGIN.left + 8}
+              y={estimateLabelY - 12.5}
+              width={estimateLabelWidth}
+              height="18"
+              rx="2"
+              fill="var(--ink)"
+            />
+            <text x={MARGIN.left + 16} y={estimateLabelY} className="chart-estimate-label">
+              Ground estimate · AQI {estimate}
+            </text>
+          </g>
+        )}
 
         {visible.length === 0 && (
           <text x={WIDTH / 2} y={HEIGHT / 2} textAnchor="middle" className="chart-empty-label">

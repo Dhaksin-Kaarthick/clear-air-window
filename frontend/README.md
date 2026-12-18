@@ -1,17 +1,19 @@
 # Clear Air Window — Frontend (Member 3)
 
-React + TypeScript (Vite) briefing dashboard for comparing cricket grounds and practice time windows. The layout follows a printed-briefing style: a serif verdict headline with a ruled stats grid, ranked ground columns, and numbered sections for the map, reading history, practice windows and estimate evidence. It shows an interactive ground/station map (with an "All grounds" / "Selected ground" zoom), AQI trend charts with a ground-estimate line, last-reported timestamps, confidence and freshness indicators, and the practice-window recommendation for the selected ground.
+React + TypeScript (Vite) briefing app for comparing cricket grounds and practice-time windows from nearby air-quality stations.
+
+The look is a **night stadium scoreboard**: condensed scoreboard numerals, mono labels, bright pitch-light lime on near-black, and a 24-hour air clock that shows the recommended practice window as an arc. It has five views: **Briefing**, **Grounds**, **Map**, **Trends** and **Method**.
 
 ## Features
 
-- **Editorial briefing layout:** verdict headline, ruled stats grid, ranked ground columns, numbered sections 01–05.
-- **Paper / Night theme:** starts from the time of day (night after 19:00, paper before 06:00), remembers your choice in `localStorage`, and has a header toggle.
-- **Command palette:** press `⌘K` / `Ctrl+K`, `/`, or the **Jump** link to search grounds, actions and sections. Arrow keys move, `Enter` runs, `Esc` closes.
-- **Keyboard shortcuts:** `T` theme, `R` refresh, `[` / `]` previous / next ground, `⌘K` palette.
-- **Motion with purpose:** count-up numbers in the verdict, staggered card entrance, animated chart lines, a top scroll-progress line, and a back-to-top button. All motion turns off for `prefers-reduced-motion`.
-- **Feedback:** refresh toast, live "updated X min ago" clock, loading skeleton, error banner with retry, custom scrollbar.
-- **Map:** "All grounds" / "Selected ground" zoom, station name row, hover and focus tooltips, keyboard selection.
-- **Accessibility:** keyboard operable controls, visible focus rings, labelled controls, semantic tables and headings.
+- **Briefing:** the call for the selected ground, a 24-hour air clock (lime arc = practice window, inner arc = AQI, blue dot = now), key stats strip, a **Day ribbon** of hourly air for today (average of the stations used; future hours are not forecast), practice windows, the ground board and links to the other views.
+- **Grounds:** scoreboard cards for every ground (rank, AQI, category, confidence, window, latest reading, station count, stale note), plus practice windows and an at-a-glance panel for the selected ground.
+- **Map:** SVG map of grounds and monitoring stations with "All grounds" / "Selected ground" zoom, rank circles, freshness rings, dashed links to the stations used, hover and focus tooltips, keyboard selection and a station strip with latest AQI and age.
+- **Trends:** per-station AQI trend chart (CPCB sub-index from PM2.5 and PM10), suitable-limit band (AQI 0–100), dashed ground-estimate line, clickable legend and point tooltips.
+- **Method:** the five steps of the engine, plus the full evidence for the selected ground (confidence score and factors, outlier note, weighted vs nearest comparison, stations used table with freshness and weights, warnings).
+- **Views and shortcuts:** `1`–`5` switch views, `⌘K` / `Ctrl+K` or `/` opens the command palette (search grounds, views and actions), `R` refreshes, `[` / `]` cycle grounds. The view is kept in the URL hash (`#briefing`, `#grounds`, `#map`, `#trends`, `#method`).
+- **Feedback and motion:** loading skeleton, error banner with retry, refresh toast, live "updated X min ago" clock, count-up numbers, staggered card entrance, chart line draw, scroll-progress line and back-to-top button. All motion stops for `prefers-reduced-motion`.
+- **Accessibility:** keyboard-operable cards, map markers and controls; visible focus rings; labelled charts, map and buttons; semantic tables and headings.
 
 ## Run locally (mock data)
 
@@ -21,18 +23,18 @@ npm install
 npm run dev
 ```
 
-Open the printed URL (default `http://localhost:5173`). With no environment file, the app uses the bundled mock JSON in `src/data/mock/`. The masthead shows **Mock data** next to the source mark.
+Open the printed URL (default `http://localhost:5173`). With no environment file, the app uses the bundled mock JSON in `src/data/mock/`. The header shows a **Mock data** badge.
 
 ## Connect the live backend
 
-1. Deploy the backend (see `backend/README.md`) and copy the `ApiBaseUrl` output, for example `https://abc123.execute-api.ap-south-1.amazonaws.com/prod`.
+1. Deploy the backend (see `backend/README.md`) and copy the `ApiBaseUrl` value, for example `https://abc123.execute-api.ap-south-1.amazonaws.com/prod`.
 2. Create `frontend/.env.local`:
 
    ```bash
    VITE_API_BASE_URL=https://abc123.execute-api.ap-south-1.amazonaws.com/prod
    ```
 
-3. Restart `npm run dev` (or rebuild). The header badge changes to **Live API**.
+3. Restart `npm run dev` (or rebuild). The badge changes to **Live API**.
 
 The app calls these endpoints from `src/api/client.ts`:
 
@@ -40,8 +42,8 @@ The app calls these endpoints from `src/api/client.ts`:
 | --- | --- |
 | `GET /grounds` | Map ground markers |
 | `GET /stations` | Map station markers and station names |
-| `GET /readings?limit=100` | AQI trend chart per station |
-| `GET /recommendations` | Ground cards, best pick, practice windows, confidence, warnings |
+| `GET /readings?limit=100` | Trend chart and day ribbon |
+| `GET /recommendations` | Hero, ground cards, windows, confidence, evidence |
 
 If the live call fails, an error banner shows the cause (network, CORS, or HTTP status). Make sure the backend `AllowedOrigin` parameter matches the frontend origin, for example `http://localhost:5173` for local development.
 
@@ -61,53 +63,54 @@ npm run preview   # serve the production build locally
 python3 frontend/scripts/generate_mock_data.py
 ```
 
-The app does not need the backend folder to run. The mock JSON is already included in `src/data/mock/`.
-
-The mock adapter (`src/api/mock.ts`) shifts the stored timestamps to the current time on each request, so "last reported" and reading ages look live whenever the app is opened.
+The mock adapter (`src/api/mock.ts`) shifts the stored timestamps to the current time on each request, so ages and the "today" ribbon look live whenever the app is opened.
 
 ## Project structure
 
 ```text
 frontend/
-├── index.html
+├── index.html                    # fonts (Barlow Condensed, IBM Plex Mono, Inter) and favicon
 ├── package.json
 ├── vite.config.ts
 ├── tsconfig.json
 ├── .env.example
 ├── scripts/
-│   └── generate_mock_data.py     # optional: regenerates src/data/mock/*.json with the real engine
+│   └── generate_mock_data.py     # optional: regenerates src/data/mock/*.json
 └── src/
     ├── main.tsx
-    ├── App.tsx                   # layout, theme, shortcuts, scroll progress, toast
-    ├── styles.css                # paper + night themes, layout, motion
-    ├── hooks/
-    │   └── useCountUp.ts         # animated numbers (eased count-up)
-    ├── components/
-    │   ├── CommandPalette.tsx    # ⌘K palette: grounds, actions, sections
-    │   └── ...
+    ├── App.tsx                   # views, hash routing, palette, shortcuts, toast
+    ├── styles.css                # scoreboard theme, layout, motion
     ├── types.ts                  # API response types
+    ├── hooks/
+    │   └── useCountUp.ts
     ├── api/
     │   ├── client.ts             # live API calls or mock switch (VITE_API_BASE_URL)
     │   ├── mock.ts               # mock adapter for the four endpoints
     │   └── errors.ts
     ├── lib/
-    │   ├── aqi.ts                # CPCB sub-index and colour helpers
-    │   └── format.ts             # time, age and label formatting
+    │   ├── aqi.ts                # CPCB sub-index, tone colours and labels
+    │   ├── format.ts             # time, age and label formatting
+    │   └── views.ts              # view list and hash helpers
     ├── data/mock/                # stations, grounds, readings, recommendations, meta
     └── components/
-        ├── Header.tsx
-        ├── BestPick.tsx
-        ├── GroundCard.tsx
+        ├── Header.tsx            # brand, tools and view navigation
+        ├── ScoreboardHero.tsx    # the call, stats strip
+        ├── AirClock.tsx          # 24-hour air clock SVG
+        ├── AirRibbon.tsx         # day ribbon (hourly air today)
+        ├── GroundCard.tsx        # scoreboard ground card
+        ├── PracticeWindows.tsx
         ├── MapView.tsx
         ├── AqiTrendChart.tsx
-        ├── PracticeWindows.tsx
-        └── GroundDetail.tsx
+        ├── GroundDetail.tsx      # confidence, stations, warnings (Method view)
+        └── CommandPalette.tsx
 ```
 
 ## Notes and limits
 
-- The trend chart computes a station-level AQI from each reading's PM2.5 and PM10 using the CPCB sub-index breakpoints. It is for display only; ground estimates and confidence always come from the backend.
+- The trend chart and day ribbon compute a station-level AQI from each reading's PM2.5 and PM10 using CPCB sub-index breakpoints. They are for display only; ground estimates and confidence always come from the backend engine.
+- The day ribbon averages the stations used in the selected ground's estimate. Hours with no stored reading are shown as "no reading"; future hours show "no forecast" and are never invented.
 - The map is a simple latitude/longitude projection drawn with SVG. It does not load map tiles, so it works offline.
 - A ground without usable stations shows "Insufficient data", "Not ranked" and an explicit empty state. The UI never shows a fake AQI.
-- Future practice windows show "Insufficient data" unless the backend supplies forecast or historical pattern data. This follows the engine design.
+- Future practice windows show "Insufficient data" unless the backend supplies forecast or historical pattern data.
+- Fonts load from Google Fonts; without internet the app falls back to system condensed/sans/mono fonts and still works.
 - Decision-support guidance is not medical advice.

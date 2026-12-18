@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import type { View } from '../types';
+import { VIEWS } from '../lib/views';
 
 export interface PaletteGround {
   id: string;
@@ -11,37 +13,37 @@ interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
   grounds: PaletteGround[];
-  theme: 'light' | 'dark';
   mapView: 'all' | 'focus';
   canFocusMap: boolean;
   onSelectGround: (groundId: string) => void;
   onRefresh: () => void;
-  onToggleTheme: () => void;
   onSetMapView: (view: 'all' | 'focus') => void;
-  onJump: (sectionId: string) => void;
+  onSetView: (view: View) => void;
 }
+
+type Group = 'Grounds' | 'Views' | 'Actions';
 
 interface Item {
   id: string;
-  group: 'Grounds' | 'Actions';
+  group: Group;
   label: string;
   hint: string;
   keywords: string;
   run: () => void;
 }
 
+const GROUP_ORDER: Group[] = ['Grounds', 'Views', 'Actions'];
+
 export default function CommandPalette({
   open,
   onClose,
   grounds,
-  theme,
   mapView,
   canFocusMap,
   onSelectGround,
   onRefresh,
-  onToggleTheme,
   onSetMapView,
-  onJump,
+  onSetView,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -57,8 +59,17 @@ export default function CommandPalette({
         ground.aqi === null || ground.aqi === undefined
           ? 'No estimate'
           : `AQI ${ground.aqi}${ground.rank !== null ? ` · Rank #${ground.rank}` : ' · Not ranked'}`,
-      keywords: `ground ${ground.id} ${ground.name}`,
+      keywords: `ground select ${ground.id} ${ground.name}`,
       run: () => onSelectGround(ground.id),
+    }));
+
+    const viewItems: Item[] = VIEWS.map((view, index) => ({
+      id: `view-${view.id}`,
+      group: 'Views',
+      label: `Go to ${view.label}`,
+      hint: `View ${view.no} · key ${index + 1}`,
+      keywords: `view page tab go ${view.label}`,
+      run: () => onSetView(view.id),
     }));
 
     const actionItems: Item[] = [
@@ -66,15 +77,15 @@ export default function CommandPalette({
         id: 'act-refresh',
         group: 'Actions',
         label: 'Refresh data',
-        hint: 'Reload all endpoints',
-        keywords: 'reload sync update fetch',
+        hint: 'Reload all endpoints · key R',
+        keywords: 'reload sync update fetch refresh',
         run: onRefresh,
       },
       {
         id: 'act-map-focus',
         group: 'Actions',
         label: 'Zoom map to selected ground',
-        hint: canFocusMap ? 'Show only the nearest stations' : 'Needs a ground with usable stations',
+        hint: canFocusMap ? 'Show only its nearest stations' : 'Needs a ground with usable stations',
         keywords: 'map zoom focus station',
         run: () => onSetMapView('focus'),
       },
@@ -86,58 +97,10 @@ export default function CommandPalette({
         keywords: 'map zoom out all grounds',
         run: () => onSetMapView('all'),
       },
-      {
-        id: 'act-theme',
-        group: 'Actions',
-        label: theme === 'light' ? 'Switch to night theme' : 'Switch to paper theme',
-        hint: 'Shortcut: T',
-        keywords: 'theme dark light night paper appearance',
-        run: onToggleTheme,
-      },
-      {
-        id: 'jump-grounds',
-        group: 'Actions',
-        label: 'Jump to: Grounds at a glance',
-        hint: 'Section 01',
-        keywords: 'jump scroll section grounds rank',
-        run: () => onJump('section-grounds'),
-      },
-      {
-        id: 'jump-map',
-        group: 'Actions',
-        label: 'Jump to: Grounds and stations map',
-        hint: 'Section 02',
-        keywords: 'jump scroll section map stations',
-        run: () => onJump('section-map'),
-      },
-      {
-        id: 'jump-trend',
-        group: 'Actions',
-        label: 'Jump to: Reading history',
-        hint: 'Section 03',
-        keywords: 'jump scroll section chart history trend',
-        run: () => onJump('section-trend'),
-      },
-      {
-        id: 'jump-windows',
-        group: 'Actions',
-        label: 'Jump to: Practice windows',
-        hint: 'Section 04',
-        keywords: 'jump scroll section window time practice',
-        run: () => onJump('section-windows'),
-      },
-      {
-        id: 'jump-evidence',
-        group: 'Actions',
-        label: 'Jump to: How solid is this estimate',
-        hint: 'Section 05',
-        keywords: 'jump scroll section evidence confidence warning',
-        run: () => onJump('section-evidence'),
-      },
     ];
 
-    return [...groundItems, ...actionItems];
-  }, [grounds, theme, mapView, canFocusMap, onSelectGround, onRefresh, onToggleTheme, onSetMapView, onJump]);
+    return [...groundItems, ...viewItems, ...actionItems];
+  }, [grounds, canFocusMap, mapView, onSelectGround, onRefresh, onSetMapView, onSetView]);
 
   const filtered = useMemo(() => {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -170,35 +133,33 @@ export default function CommandPalette({
 
   if (!open) return null;
 
-  const runItem = (item: Item | undefined) => {
+  const indexed = filtered.map((item, index) => ({ item, index }));
+  const groups = GROUP_ORDER.map((group) => ({
+    group,
+    entries: indexed.filter((entry) => entry.item.group === group),
+  })).filter((entry) => entry.entries.length > 0);
+
+  const run = (item: Item | undefined) => {
     if (!item) return;
     item.run();
     onClose();
   };
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      setActiveIndex((index) => Math.min(filtered.length - 1, index + 1));
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      setActiveIndex((index) => Math.max(0, index - 1));
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      setActiveIndex(0);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      setActiveIndex(Math.max(0, filtered.length - 1));
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      runItem(filtered[activeIndex]);
-    } else if (event.key === 'Escape') {
+  const onInputKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Escape') {
       event.preventDefault();
       onClose();
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActiveIndex((index) => (filtered.length === 0 ? 0 : (index + 1) % filtered.length));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActiveIndex((index) => (filtered.length === 0 ? 0 : (index - 1 + filtered.length) % filtered.length));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      run(filtered[activeIndex]);
     }
   };
-
-  const activeItem = filtered[activeIndex];
 
   return (
     <div
@@ -206,60 +167,52 @@ export default function CommandPalette({
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      onKeyDown={handleKeyDown}
     >
-      <div className="palette" role="dialog" aria-modal="true" aria-label="Jump to a ground or action">
+      <div className="palette" role="dialog" aria-modal="true" aria-label="Command palette">
         <div className="palette-input-row">
-          <span className="label" id="palette-label">
-            Jump to
-          </span>
+          <span className="palette-label">Jump to</span>
           <input
             ref={inputRef}
             className="palette-input"
-            type="text"
-            role="combobox"
-            aria-expanded="true"
-            aria-controls="palette-list"
-            aria-labelledby="palette-label"
-            aria-activedescendant={activeItem ? `palette-opt-${activeItem.id}` : undefined}
-            placeholder="Ground, action or section…"
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
               setActiveIndex(0);
             }}
+            onKeyDown={onInputKeyDown}
+            placeholder="Search grounds, views, actions…"
+            aria-label="Search grounds, views and actions"
             autoComplete="off"
             spellCheck={false}
           />
-          <kbd className="palette-kbd">Esc</kbd>
+          <button type="button" className="palette-kbd" onClick={onClose}>
+            Esc
+          </button>
         </div>
 
-        <div className="palette-list" id="palette-list" role="listbox" aria-labelledby="palette-label" ref={listRef}>
-          {filtered.length === 0 && (
-            <p className="palette-empty">
-              Nothing matches “{query.trim()}”. Try a ground name, “theme”, “map” or “window”.
-            </p>
+        <div className="palette-list" ref={listRef} role="listbox" aria-label="Results">
+          {groups.length === 0 && (
+            <p className="palette-empty">Nothing matches “{query.trim()}”.</p>
           )}
-          {filtered.map((item, index) => {
-            const showGroup = index === 0 || filtered[index - 1].group !== item.group;
-            return (
-              <div key={item.id}>
-                {showGroup && <p className="palette-group-title">{item.group}</p>}
+          {groups.map(({ group, entries }) => (
+            <div key={group} className="palette-group">
+              <div className="palette-group-title">{group}</div>
+              {entries.map(({ item, index }) => (
                 <button
+                  key={item.id}
                   type="button"
-                  id={`palette-opt-${item.id}`}
                   role="option"
                   aria-selected={index === activeIndex}
                   className={`palette-item ${index === activeIndex ? 'active' : ''}`}
-                  onMouseMove={() => setActiveIndex(index)}
-                  onClick={() => runItem(item)}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => run(item)}
                 >
                   <span className="pi-label">{item.label}</span>
                   <span className="pi-hint">{item.hint}</span>
                 </button>
-              </div>
-            );
-          })}
+              ))}
+            </div>
+          ))}
         </div>
 
         <div className="palette-footer">
@@ -271,18 +224,10 @@ export default function CommandPalette({
             <kbd>↵</kbd> select
           </span>
           <span>
-            <kbd>⌘</kbd>
-            <kbd>K</kbd> or <kbd>/</kbd> jump
+            <kbd>esc</kbd> close
           </span>
           <span>
-            <kbd>T</kbd> theme
-          </span>
-          <span>
-            <kbd>R</kbd> refresh
-          </span>
-          <span>
-            <kbd>[</kbd>
-            <kbd>]</kbd> grounds
+            <kbd>⌘K</kbd> or <kbd>/</kbd> open
           </span>
         </div>
       </div>

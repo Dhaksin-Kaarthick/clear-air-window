@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { DATA_SOURCE, IS_LIVE_API } from '../api/client';
 import { formatClock } from '../lib/format';
+import { VIEWS } from '../lib/views';
+import type { View } from '../types';
 
 interface HeaderProps {
+  view: View;
+  onView: (view: View) => void;
   fetchedAt: string | null;
   loading: boolean;
-  theme: 'light' | 'dark';
   onRefresh: () => void;
-  onToggleTheme: () => void;
   onOpenPalette: () => void;
 }
 
@@ -29,11 +31,11 @@ function relativeAge(fetchedAt: string | null, now: number): string {
 }
 
 export default function Header({
+  view,
+  onView,
   fetchedAt,
   loading,
-  theme,
   onRefresh,
-  onToggleTheme,
   onOpenPalette,
 }: HeaderProps) {
   const [now, setNow] = useState(() => Date.now());
@@ -43,60 +45,80 @@ export default function Header({
     return () => window.clearInterval(timer);
   }, []);
 
-  const night = theme === 'dark';
-
   return (
-    <header className="masthead">
-      <div className="masthead-bar">
-        <p className="masthead-kicker">Cricket practice · Air-quality briefing</p>
-        <div className="masthead-tools">
-          <span
-            className={`source-tag ${IS_LIVE_API ? 'live' : 'mock'}`}
-            title={
-              IS_LIVE_API
-                ? `Live API: ${import.meta.env.VITE_API_BASE_URL}`
-                : 'Bundled mock JSON. Set VITE_API_BASE_URL to connect the live API.'
-            }
-          >
-            <span className="source-mark" aria-hidden="true" />
-            {DATA_SOURCE === 'live' ? 'Live API' : 'Mock data'}
-          </span>
-          {fetchedAt && (
-            <span className="masthead-time" title={new Date(fetchedAt).toLocaleString()}>
-              {formatBriefingDate(fetchedAt)} · {formatClock(fetchedAt)}
-              <span className="masthead-age"> · {relativeAge(fetchedAt, now)}</span>
-            </span>
-          )}
-          <button type="button" className="text-button palette-trigger" onClick={onOpenPalette}>
-            Jump <kbd className="inline-kbd">⌘K</kbd>
-          </button>
+    <header className="site-header">
+      <div className="header-inner">
+        <div className="header-top">
           <button
             type="button"
-            className="text-button theme-button"
-            onClick={onToggleTheme}
-            aria-label={night ? 'Switch to paper theme' : 'Switch to night theme'}
-            title={night ? 'Switch to paper theme (T)' : 'Switch to night theme (T)'}
+            className="brand"
+            onClick={() => onView('briefing')}
+            aria-label="Clear Air Window — go to briefing"
           >
-            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-              {night ? (
-                <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-                  <circle cx="8" cy="8" r="3" />
-                  <path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M12.8 3.2l-1.1 1.1M4.3 11.7l-1.1 1.1" />
-                </g>
-              ) : (
-                <path d="M13.2 9.6A5.6 5.6 0 0 1 6.4 2.8a5.8 5.8 0 1 0 6.8 6.8z" fill="currentColor" />
-              )}
-            </svg>
-            {night ? 'Paper' : 'Night'}
+            <span className="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 28 28" width="26" height="26">
+                <rect width="28" height="28" rx="5" fill="var(--lime)" />
+                <path
+                  d="M8.5 20.5V10M14 20.5V8.5M19.5 20.5V10"
+                  fill="none"
+                  stroke="#070b0a"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                />
+                <path d="M6.5 7.2h15" fill="none" stroke="#070b0a" strokeWidth="2.2" strokeLinecap="round" />
+              </svg>
+            </span>
+            <span className="brand-text">
+              <strong>Clear Air Window</strong>
+              <span>Cricket practice · air briefing</span>
+            </span>
           </button>
-          <button type="button" className="text-button" onClick={onRefresh} disabled={loading}>
-            {loading ? 'Refreshing…' : 'Refresh'}
-          </button>
+
+          <div className="header-tools">
+            <span
+              className={`source-pill ${IS_LIVE_API ? 'is-live' : 'is-mock'}`}
+              title={
+                IS_LIVE_API
+                  ? `Live API: ${import.meta.env.VITE_API_BASE_URL}`
+                  : 'Bundled mock JSON. Set VITE_API_BASE_URL to connect the live API.'
+              }
+            >
+              <i aria-hidden="true" />
+              {DATA_SOURCE === 'live' ? 'Live API' : 'Mock data'}
+            </span>
+            {fetchedAt && (
+              <span className="header-time" title={new Date(fetchedAt).toLocaleString()}>
+                {formatBriefingDate(fetchedAt)} · {formatClock(fetchedAt)}
+                <span className="header-age"> · {relativeAge(fetchedAt, now)}</span>
+              </span>
+            )}
+            <button type="button" className="tool-btn palette-trigger" onClick={onOpenPalette}>
+              Jump <kbd className="inline-kbd">⌘K</kbd>
+            </button>
+            <button type="button" className="tool-btn" onClick={onRefresh} disabled={loading}>
+              {loading ? 'Syncing…' : 'Refresh'}
+            </button>
+          </div>
         </div>
-      </div>
-      <div className="masthead-title">
-        <h1>Clear Air Window</h1>
-        <p className="masthead-dek">Which cricket ground to use, and when, judged from nearby air-quality stations.</p>
+
+        <nav className="view-nav" aria-label="Views">
+          {VIEWS.map((tab, index) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={`view-tab ${view === tab.id ? 'is-active' : ''}`}
+              aria-current={view === tab.id ? 'page' : undefined}
+              onClick={() => onView(tab.id)}
+            >
+              <span className="view-tab-no">{tab.no}</span>
+              {tab.label}
+              <span className="view-tab-key" aria-hidden="true">
+                {index + 1}
+              </span>
+            </button>
+          ))}
+          <span className="nav-note">Keys 1–5 switch views</span>
+        </nav>
       </div>
     </header>
   );

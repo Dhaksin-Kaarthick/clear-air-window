@@ -1,5 +1,8 @@
 /** Types that mirror the backend API responses (see backend/README.md). */
 
+/** Top-level views of the app. */
+export type View = 'briefing' | 'grounds' | 'map' | 'trends' | 'method';
+
 export interface Station {
   station_id: string;
   station_name: string;

@@ -162,6 +162,30 @@ export default function MapView({
     return { project, bounds: { south, north, west, east } };
   }, [visibleGrounds, visibleStations]);
 
+  // Station labels near a ground are stacked under that ground so they do not overlap its circle.
+  const stationLabelLayout = useMemo(() => {
+    const counter = new Map<string, number>();
+    const layout: Record<string, { x: number; y: number; anchor: 'start' | 'middle' }> = {};
+    for (const station of visibleStations) {
+      const point = projection.project(station.latitude, station.longitude);
+      const near = visibleGrounds
+        .map((ground) => ({ ground, p: projection.project(ground.latitude, ground.longitude) }))
+        .find(({ p }) => Math.hypot(p.x - point.x, p.y - point.y) < 32);
+      if (near) {
+        const index = counter.get(near.ground.ground_id) ?? 0;
+        counter.set(near.ground.ground_id, index + 1);
+        layout[station.station_id] = {
+          x: near.p.x,
+          y: near.p.y + 31 + index * 12.5,
+          anchor: 'middle',
+        };
+      } else {
+        layout[station.station_id] = { x: point.x + 11, y: point.y + 3.4, anchor: 'start' };
+      }
+    }
+    return layout;
+  }, [visibleStations, visibleGrounds, projection]);
+
   const clampAnchor = (x: number) => {
     if (x < 110) return 'start';
     if (x > WIDTH - 110) return 'end';
@@ -278,6 +302,11 @@ export default function MapView({
           const color = FRESHNESS_COLORS[fresh];
           const isUsed = usedStationIds.has(station.station_id);
           const isHot = hotStationId === station.station_id;
+          const label = stationLabelLayout[station.station_id] ?? {
+            x: point.x + 11,
+            y: point.y + 3.4,
+            anchor: 'start' as const,
+          };
           const aqi = reading ? deriveStationAqi(reading) : null;
           const lines = [
             aqi === null ? 'Station AQI: no usable pollutant value' : `Station AQI: ${aqi} (${aqiCategory(aqi)})`,
@@ -298,7 +327,7 @@ export default function MapView({
               {isHot && <rect x={point.x - 15} y={point.y - 15} width="30" height="30" className="map-station-halo" />}
               <circle cx={point.x} cy={point.y} r="7.5" fill="var(--paper)" stroke={color} strokeWidth={isHot ? '3.2' : '2.4'} />
               <circle cx={point.x} cy={point.y} r="2.8" fill={color} />
-              <text x={point.x + 11} y={point.y + 3.4} className="map-station-label">
+              <text x={label.x} y={label.y} textAnchor={label.anchor} className="map-station-label">
                 {station.station_id}
               </text>
             </g>

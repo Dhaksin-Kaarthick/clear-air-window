@@ -24,7 +24,7 @@ export default function GroundCard({ recommendation, selected, revealDelay = 0, 
   const confScore = recommendation.confidence_score ?? recommendation.confidence_details?.score;
   const rankText = ranked ? String(recommendation.rank).padStart(2, '0') : '—';
   const cardStyle = {
-    borderTopColor: AQI_TONE_COLORS[tone],
+    '--tone-color': AQI_TONE_COLORS[tone],
     '--reveal-delay': `${revealDelay}ms`,
   } as CSSProperties;
 
@@ -43,23 +43,28 @@ export default function GroundCard({ recommendation, selected, revealDelay = 0, 
         }
       }}
       aria-pressed={selected}
+      aria-label={`${recommendation.ground_name}, ${
+        aqi === null || aqi === undefined ? 'no AQI estimate' : `estimated AQI ${aqi}, ${aqiCategory(aqi)}`
+      }, ${ranked ? `rank ${recommendation.rank}` : 'not ranked'}`}
     >
-      <div className="ground-card-top">
-        <span className="ground-rank">{rankText}</span>
-        <span className="ground-status">{ranked ? 'Ranked' : 'Not ranked'}</span>
+      {selected && <span className="card-selected-flag">Selected</span>}
+
+      <div className="card-top">
+        <span className="card-rank">{rankText}</span>
+        <span className="card-status">{ranked ? 'Ranked' : 'Not ranked'}</span>
       </div>
 
-      <h3 className="ground-name">{recommendation.ground_name}</h3>
+      <h3 className="card-name">{recommendation.ground_name}</h3>
 
-      <div className="ground-aqi">
-        <span className={`ground-number tone-${tone}`}>{aqi === null || aqi === undefined ? '—' : aqi}</span>
-        <span className="ground-cat">
-          <i className="swatch" style={{ background: AQI_TONE_COLORS[tone] }} aria-hidden="true" />
+      <div className="card-aqi">
+        <span className="card-number">{aqi === null || aqi === undefined ? '—' : aqi}</span>
+        <span className="card-cat">
+          <i aria-hidden="true" />
           {aqiCategory(aqi)}
         </span>
       </div>
 
-      <dl className="ground-facts">
+      <dl className="card-facts">
         <div>
           <dt>Window</dt>
           <dd>
@@ -101,13 +106,14 @@ export default function GroundCard({ recommendation, selected, revealDelay = 0, 
       </dl>
 
       {staleCount > 0 && (
-        <p className="ground-warn">
+        <p className="card-warn">
           {staleCount} stale reading{staleCount === 1 ? '' : 's'} used
         </p>
       )}
 
-      <span className="ground-cue" aria-hidden="true">
-        {selected ? 'Showing below ↓' : 'Select →'}
+      <span className="card-cue" aria-hidden="true">
+        {selected ? 'Selected · follows every view' : 'Select ground'}
+        <span className="card-cue-arrow"> →</span>
       </span>
     </div>
   );
