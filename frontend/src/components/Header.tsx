@@ -61,11 +61,11 @@ export default function Header({
                 <path
                   d="M8.5 20.5V10M14 20.5V8.5M19.5 20.5V10"
                   fill="none"
-                  stroke="#070b0a"
+                  stroke="#1a0c0a"
                   strokeWidth="2.8"
                   strokeLinecap="round"
                 />
-                <path d="M6.5 7.2h15" fill="none" stroke="#070b0a" strokeWidth="2.2" strokeLinecap="round" />
+                <path d="M6.5 7.2h15" fill="none" stroke="#1a0c0a" strokeWidth="2.2" strokeLinecap="round" />
               </svg>
             </span>
             <span className="brand-text">

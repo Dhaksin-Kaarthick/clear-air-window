@@ -120,13 +120,13 @@ export function aqiCategory(aqi: number | null | undefined): string {
 }
 
 export const AQI_TONE_COLORS: Record<AqiTone, string> = {
-  good: '#3ddc84',
-  satisfactory: '#c2ee2f',
-  moderately: '#ffc233',
-  poor: '#ff8f3f',
-  'very-poor': '#ff6060',
-  severe: '#e0457b',
-  unknown: '#8ea29a',
+  good: '#7fe06a',
+  satisfactory: '#c6ea4e',
+  moderately: '#ffbe45',
+  poor: '#ff9450',
+  'very-poor': '#ff6a5c',
+  severe: '#e0304f',
+  unknown: '#8ba493',
 };
 
 export function freshnessTone(freshness: string | null | undefined): 'fresh' | 'aging' | 'stale' | 'expired' | 'unknown' {
