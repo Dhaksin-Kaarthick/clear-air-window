@@ -321,7 +321,6 @@ All responses are JSON with CORS headers. Readings keep their original timestamp
 </tr>
 </table>
 
-> Replace the names and roles above with your real team details.
 
 ---
 
