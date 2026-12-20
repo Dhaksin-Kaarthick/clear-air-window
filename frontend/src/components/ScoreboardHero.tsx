@@ -1,5 +1,6 @@
+import type { CSSProperties } from 'react';
 import type { Recommendation, View } from '../types';
-import { aqiCategory, aqiTone, confidenceLabel } from '../lib/aqi';
+import { AQI_TONE_COLORS, aqiCategory, aqiTone, confidenceLabel } from '../lib/aqi';
 import { formatAge, formatClock, formatSourceLabel, windowLabel } from '../lib/format';
 import { useCountUp } from '../hooks/useCountUp';
 import AirClock from './AirClock';
@@ -7,6 +8,9 @@ import AirClock from './AirClock';
 interface ScoreboardHeroProps {
   recommendation: Recommendation | null;
   stationNames: Record<string, string>;
+  topGroundId?: string | null;
+  topGroundName?: string | null;
+  onSelectGround?: (groundId: string) => void;
   onView: (view: View) => void;
 }
 
@@ -20,11 +24,27 @@ function sublineFor(recommendation: Recommendation): string {
   const aqi = recommendation.estimated_aqi;
   const ranked = recommendation.rank !== null && recommendation.rank !== undefined;
   if (aqi === null || aqi === undefined) return 'does not have enough data for a call right now.';
-  if (ranked) return 'is the cleanest ground right now.';
-  return 'has the lowest estimate, but the evidence is thin.';
+  if (recommendation.rank === 1) {
+    return aqi <= 100
+      ? 'is the cleanest ground right now.'
+      : 'ranks #1 right now, though air exceeds the AQI 100 practice threshold.';
+  }
+  if (ranked) {
+    return aqi <= 100
+      ? `ranks #${recommendation.rank} and stays within the AQI 100 threshold.`
+      : `ranks #${recommendation.rank} and exceeds the AQI 100 practice threshold.`;
+  }
+  return 'has an estimate, but the evidence is too thin to rank.';
 }
 
-export default function ScoreboardHero({ recommendation, stationNames, onView }: ScoreboardHeroProps) {
+export default function ScoreboardHero({
+  recommendation,
+  stationNames,
+  topGroundId,
+  topGroundName,
+  onSelectGround,
+  onView,
+}: ScoreboardHeroProps) {
   const aqi = recommendation?.estimated_aqi ?? null;
   const aqiKnown = aqi !== null && aqi !== undefined;
   const tone = aqiTone(aqi);
@@ -66,14 +86,43 @@ export default function ScoreboardHero({ recommendation, stationNames, onView }:
       ? recommendation.cpcb_category.health_impact
       : null;
 
+  const pm25 = recommendation.pollutant_estimates?.pm25;
+  const pm10 = recommendation.pollutant_estimates?.pm10;
+  const warnings = recommendation.warnings ?? [];
+  const showJumpToTop =
+    Boolean(topGroundId) &&
+    topGroundId !== recommendation.ground_id &&
+    typeof onSelectGround === 'function';
+
+  const heroEyebrow =
+    recommendation.rank === 1
+      ? 'Top-ranked ground · #1'
+      : ranked
+        ? `Selected ground · Rank #${recommendation.rank}`
+        : 'Selected ground · Not ranked';
+
+  const heroStyle = {
+    '--hero-tone': AQI_TONE_COLORS[tone],
+  } as CSSProperties;
+
   return (
-    <section className="hero" aria-labelledby="hero-name">
+    <section className={`hero hero-tone-${tone}`} style={heroStyle} aria-labelledby="hero-name">
       <div className="hero-top">
         <span className="hero-top-label">
           <i className="blink-square" aria-hidden="true" />
           The call · Practice briefing
         </span>
         <span className="hero-top-tags">
+          {showJumpToTop && (
+            <button
+              type="button"
+              className="hero-jump-top"
+              onClick={() => onSelectGround!(topGroundId!)}
+              title={`Switch back to #1 (${topGroundName ?? 'top ground'})`}
+            >
+              Switch to #1{topGroundName ? ` · ${topGroundName}` : ''} →
+            </button>
+          )}
           <span className={`hero-tag ${ranked ? 'is-rank' : ''}`}>
             {ranked ? `Rank #${recommendation.rank}` : 'Not ranked'}
           </span>
@@ -86,12 +135,36 @@ export default function ScoreboardHero({ recommendation, stationNames, onView }:
 
       <div className="hero-main">
         <div className="hero-copy">
-          <p className="eyebrow">Recommended ground</p>
+          <p className="eyebrow">{heroEyebrow}</p>
           <h2 id="hero-name" className="hero-name">
             {recommendation.ground_name}
           </h2>
           <p className="hero-sub">{sublineFor(recommendation)}</p>
           <p className="hero-sentence">{sentence}</p>
+          {(pm25 !== undefined || pm10 !== undefined || warnings.length > 0) && (
+            <div className="hero-pills">
+              {pm25 !== undefined && Number.isFinite(pm25) && (
+                <span className="hero-pill">
+                  <span>PM2.5</span>
+                  <strong>{pm25.toFixed(1)} µg/m³</strong>
+                </span>
+              )}
+              {pm10 !== undefined && Number.isFinite(pm10) && (
+                <span className="hero-pill">
+                  <span>PM10</span>
+                  <strong>{pm10.toFixed(1)} µg/m³</strong>
+                </span>
+              )}
+              {warnings.length > 0 && (
+                <button type="button" className="hero-pill is-warn" onClick={() => onView('method')}>
+                  <span>Caution</span>
+                  <strong>
+                    {warnings.length} note{warnings.length === 1 ? '' : 's'} · inspect →
+                  </strong>
+                </button>
+              )}
+            </div>
+          )}
           {healthText && (
             <p className="hero-health">
               <i className={`tone-block tone-bg-${tone}`} aria-hidden="true" />
@@ -169,9 +242,8 @@ export default function ScoreboardHero({ recommendation, stationNames, onView }:
           <dd className="hstat-value hstat-value-md">{freshest ? formatClock(freshest.last_reported) : '—'}</dd>
           <dd className="hstat-note">
             {freshest
-              ? `${formatAge(freshest.age_minutes)} · ${freshest.distance_km} km · ${
-                  stationNames[freshest.station_id] ?? freshest.station_id
-                }`
+              ? `${formatAge(freshest.age_minutes)} · ${freshest.distance_km} km · ${stationNames[freshest.station_id] ?? freshest.station_id
+              }`
               : 'No usable reading'}
           </dd>
         </div>
@@ -184,8 +256,8 @@ export default function ScoreboardHero({ recommendation, stationNames, onView }:
           </dd>
           <dd className="hstat-note">
             {aqiKnown &&
-            recommendation.nearest_station_distance_km !== null &&
-            recommendation.nearest_station_distance_km !== undefined
+              recommendation.nearest_station_distance_km !== null &&
+              recommendation.nearest_station_distance_km !== undefined
               ? `Nearest ${recommendation.nearest_station_distance_km} km`
               : 'No station in range'}
             {staleCount > 0 ? ` · ${staleCount} stale` : ''}

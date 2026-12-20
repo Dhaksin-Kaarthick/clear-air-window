@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import type { Reading, Recommendation } from '../types';
 import { AQI_TONE_COLORS, aqiCategory, aqiTone, deriveStationAqi } from '../lib/aqi';
 import { windowLabel } from '../lib/format';
@@ -6,11 +6,13 @@ import { windowLabel } from '../lib/format';
 interface AirRibbonProps {
   recommendation: Recommendation;
   readings: Reading[];
+  fetchedAt?: string | null;
 }
 
 interface Cell {
   hour: number;
   aqi: number | null;
+  count: number;
   future: boolean;
   inWindow: boolean;
   isNow: boolean;
@@ -29,8 +31,14 @@ function pad(hour: number): string {
 }
 
 /** One day, one row: hours 00-23 with the average AQI of the stations used in this estimate. */
-export default function AirRibbon({ recommendation, readings }: AirRibbonProps) {
-  const now = useMemo(() => new Date(), []);
+export default function AirRibbon({ recommendation, readings, fetchedAt }: AirRibbonProps) {
+  const [activeHour, setActiveHour] = useState<number | null>(null);
+
+  const now = useMemo(() => {
+    void fetchedAt;
+    void readings;
+    return new Date();
+  }, [fetchedAt, readings]);
 
   const model = useMemo(() => {
     const usedIds = new Set((recommendation.stations_used ?? []).map((station) => station.station_id));
@@ -61,6 +69,7 @@ export default function AirRibbon({ recommendation, readings }: AirRibbonProps) 
     const cells: Cell[] = sums.map((bucket, hour) => ({
       hour,
       aqi: bucket.count > 0 ? Math.round(bucket.total / bucket.count) : null,
+      count: bucket.count,
       future: hour > currentHour,
       inWindow:
         windowStart !== null &&
@@ -80,6 +89,7 @@ export default function AirRibbon({ recommendation, readings }: AirRibbonProps) 
 
   const dateLabel = now.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
   const window = recommendation.recommended_window;
+  const inspected = activeHour !== null ? model.cells[activeHour] ?? null : null;
 
   const summary = model.cells
     .filter((cell) => cell.aqi !== null)
@@ -111,27 +121,30 @@ export default function AirRibbon({ recommendation, readings }: AirRibbonProps) 
       <div className="ribbon-scroll">
         <div
           className="ribbon-grid"
-          role="img"
-          aria-label={`Hourly air quality at ${recommendation.ground_name} today. ${
-            summary || 'No hourly readings are available today.'
-          }. Practice window ${window ? windowLabel(window) : 'not confirmed'}. Future hours have no forecast.`}
+          role="group"
+          aria-label={`Hourly air quality at ${recommendation.ground_name} today. ${summary || 'No hourly readings are available today.'
+            }. Practice window ${window ? windowLabel(window) : 'not confirmed'}. Future hours have no forecast.`}
+          onMouseLeave={() => setActiveHour(null)}
         >
           {model.cells.map((cell) => {
             const tone = aqiTone(cell.aqi);
             const color = AQI_TONE_COLORS[tone];
             const height = cell.aqi === null ? 0 : Math.max(10, Math.min(100, (cell.aqi / 300) * 100));
+            const isActive = activeHour === cell.hour;
             const classes = [
               'ribbon-cell',
               cell.aqi === null ? 'is-empty' : '',
               cell.future ? 'is-future' : '',
               cell.inWindow ? 'is-window' : '',
               cell.isNow ? 'is-now' : '',
+              isActive ? 'is-active' : '',
             ]
               .filter(Boolean)
               .join(' ');
-            const title =
+            const label =
               cell.aqi !== null
-                ? `${pad(cell.hour)} · AQI ${cell.aqi} · ${aqiCategory(cell.aqi)}`
+                ? `${pad(cell.hour)} · AQI ${cell.aqi} · ${aqiCategory(cell.aqi)} · ${cell.count} reading${cell.count === 1 ? '' : 's'
+                }`
                 : cell.future
                   ? `${pad(cell.hour)} · no forecast for future hours`
                   : `${pad(cell.hour)} · no reading`;
@@ -140,9 +153,31 @@ export default function AirRibbon({ recommendation, readings }: AirRibbonProps) 
               '--bar-h': `${height}%`,
             } as CSSProperties;
             return (
-              <div key={cell.hour} className={classes} style={style} title={title}>
+              <div
+                key={cell.hour}
+                className={classes}
+                style={style}
+                tabIndex={0}
+                role="button"
+                aria-label={label}
+                aria-pressed={isActive}
+                onMouseEnter={() => setActiveHour(cell.hour)}
+                onFocus={() => setActiveHour(cell.hour)}
+                onBlur={() => setActiveHour((prev) => (prev === cell.hour ? null : prev))}
+                onClick={() => setActiveHour((prev) => (prev === cell.hour ? null : cell.hour))}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setActiveHour((prev) => (prev === cell.hour ? null : cell.hour));
+                  }
+                }}
+              >
                 <div className="ribbon-bar-slot">
+                  <span className="ribbon-safe-zone" aria-hidden="true" />
+                  <span className="ribbon-limit-line" aria-hidden="true" />
+                  {cell.hour === 0 && <span className="ribbon-limit-tag" aria-hidden="true">100</span>}
                   {cell.inWindow && <span className="ribbon-flag">Window</span>}
+                  {!cell.inWindow && cell.isNow && <span className="ribbon-now-flag">Now</span>}
                   {cell.aqi !== null ? (
                     <span className="ribbon-bar" />
                   ) : (
@@ -157,6 +192,35 @@ export default function AirRibbon({ recommendation, readings }: AirRibbonProps) 
             );
           })}
         </div>
+      </div>
+
+      <div className="ribbon-inspect" aria-live="polite">
+        {inspected ? (
+          <>
+            <span className="ribbon-inspect-hour">{pad(inspected.hour)}</span>
+            {inspected.aqi !== null ? (
+              <>
+                <strong style={{ color: AQI_TONE_COLORS[aqiTone(inspected.aqi)] }}>
+                  AQI {inspected.aqi} · {aqiCategory(inspected.aqi)}
+                </strong>
+                <span>
+                  {inspected.count} station reading{inspected.count === 1 ? '' : 's'}
+                </span>
+                <span>{inspected.aqi <= 100 ? 'Within AQI 100 limit' : 'Above AQI 100 limit'}</span>
+              </>
+            ) : inspected.future ? (
+              <span>Future hour · no forecast is invented</span>
+            ) : (
+              <span>No station reading recorded in this hour</span>
+            )}
+            {inspected.inWindow && <span className="ribbon-inspect-tag">Practice window</span>}
+            {inspected.isNow && <span className="ribbon-inspect-now">Current hour</span>}
+          </>
+        ) : (
+          <span className="ribbon-inspect-hint">
+            Hover or tap any hour bar to inspect · dashed line marks the AQI 100 practice threshold
+          </span>
+        )}
       </div>
 
       <footer className="ribbon-foot">

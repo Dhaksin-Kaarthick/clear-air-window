@@ -61,11 +61,11 @@ export default function Header({
                 <path
                   d="M8.5 20.5V10M14 20.5V8.5M19.5 20.5V10"
                   fill="none"
-                  stroke="#1a0c0a"
+                  stroke="#06142b"
                   strokeWidth="2.8"
                   strokeLinecap="round"
                 />
-                <path d="M6.5 7.2h15" fill="none" stroke="#1a0c0a" strokeWidth="2.2" strokeLinecap="round" />
+                <path d="M6.5 7.2h15" fill="none" stroke="#06142b" strokeWidth="2.2" strokeLinecap="round" />
               </svg>
             </span>
             <span className="brand-text">
@@ -96,6 +96,22 @@ export default function Header({
               Jump <kbd className="inline-kbd">⌘K</kbd>
             </button>
             <button type="button" className="tool-btn" onClick={onRefresh} disabled={loading}>
+              <svg
+                className={`refresh-icon ${loading ? 'is-spinning' : ''}`}
+                viewBox="0 0 16 16"
+                width="12"
+                height="12"
+                aria-hidden="true"
+              >
+                <path
+                  d="M13.5 8a5.5 5.5 0 1 1-1.4-3.67M13.5 2.5v2.7h-2.7"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
               {loading ? 'Syncing…' : 'Refresh'}
             </button>
           </div>

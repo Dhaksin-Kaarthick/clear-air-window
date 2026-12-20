@@ -5,6 +5,7 @@ import AqiTrendChart from './components/AqiTrendChart';
 import CommandPalette, { type PaletteGround } from './components/CommandPalette';
 import GroundCard from './components/GroundCard';
 import GroundDetail from './components/GroundDetail';
+import GroundSelector from './components/GroundSelector';
 import Header from './components/Header';
 import MapView from './components/MapView';
 import PracticeWindows from './components/PracticeWindows';
@@ -206,6 +207,11 @@ export default function App() {
     );
   }, [orderedRecommendations, selectedGroundId]);
 
+  const topRec = useMemo(
+    () => orderedRecommendations.find((rec) => rec.rank === 1) ?? null,
+    [orderedRecommendations],
+  );
+
   const selectedStationIds = useMemo(
     () => (selectedRec?.stations_used ?? []).map((station) => station.station_id),
     [selectedRec],
@@ -297,9 +303,18 @@ export default function App() {
         <main className={`view view-${view}`} key={view} aria-busy={loading}>
           {view === 'briefing' && (
             <>
-              <ScoreboardHero recommendation={selectedRec} stationNames={stationNames} onView={changeView} />
+              <ScoreboardHero
+                recommendation={selectedRec}
+                stationNames={stationNames}
+                topGroundId={topRec?.ground_id ?? null}
+                topGroundName={topRec?.ground_name ?? null}
+                onSelectGround={setSelectedGroundId}
+                onView={changeView}
+              />
 
-              {selectedRec && <AirRibbon recommendation={selectedRec} readings={data.readings} />}
+              {selectedRec && (
+                <AirRibbon recommendation={selectedRec} readings={data.readings} fetchedAt={data.fetchedAt} />
+              )}
 
               <div className="two-col briefing-cols">
                 <section className="panel" aria-labelledby="windows-title">
@@ -348,6 +363,11 @@ export default function App() {
                                 onClick={() => setSelectedGroundId(rec.ground_id)}
                                 aria-pressed={isSelected}
                               >
+                                <span
+                                  className="mini-tone-bar"
+                                  aria-hidden="true"
+                                  style={{ background: AQI_TONE_COLORS[tone] }}
+                                />
                                 <span className="mini-rank">
                                   {ranked ? String(rec.rank).padStart(2, '0') : '—'}
                                 </span>
@@ -497,6 +517,17 @@ export default function App() {
                             : 'Not ranked'}
                         </dd>
                       </div>
+                      {selectedRec.pollutant_estimates?.pm25 !== undefined && (
+                        <div>
+                          <dt>Est. PM2.5 / PM10</dt>
+                          <dd>
+                            {selectedRec.pollutant_estimates.pm25.toFixed(1)} /{' '}
+                            {selectedRec.pollutant_estimates.pm10 !== undefined
+                              ? `${selectedRec.pollutant_estimates.pm10.toFixed(1)} µg/m³`
+                              : '—'}
+                          </dd>
+                        </div>
+                      )}
                     </dl>
                     {(selectedRec.warnings ?? []).length > 0 && (
                       <ul className="warning-list warning-list-sm">
@@ -505,9 +536,19 @@ export default function App() {
                         ))}
                       </ul>
                     )}
-                    <button type="button" className="btn btn-lime btn-full" onClick={() => changeView('method')}>
-                      Full evidence & method →
-                    </button>
+                    <div className="glance-actions">
+                      <button type="button" className="btn btn-lime btn-full" onClick={() => changeView('method')}>
+                        Full evidence & method →
+                      </button>
+                      <div className="glance-sub-actions">
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => changeView('map')}>
+                          Map →
+                        </button>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => changeView('trends')}>
+                          Trends →
+                        </button>
+                      </div>
+                    </div>
                   </aside>
                 </div>
               )}
@@ -522,32 +563,12 @@ export default function App() {
                 title="Who is measuring what"
                 sub="Numbers in ground circles are ranks. Dashed lines link the selected ground to the stations used in its estimate."
               />
-              <div className="chip-row" role="group" aria-label="Select a ground">
-                {orderedRecommendations.map((rec) => {
-                  const isSelected = rec.ground_id === selectedRec?.ground_id;
-                  return (
-                    <button
-                      key={rec.ground_id}
-                      type="button"
-                      className={`ground-chip ${isSelected ? 'is-active' : ''}`}
-                      onClick={() => setSelectedGroundId(rec.ground_id)}
-                      aria-pressed={isSelected}
-                    >
-                      {rec.ground_name}
-                      <span
-                        style={{
-                          color:
-                            rec.estimated_aqi === null || rec.estimated_aqi === undefined
-                              ? undefined
-                              : AQI_TONE_COLORS[aqiTone(rec.estimated_aqi)],
-                        }}
-                      >
-                        {rec.estimated_aqi ?? '—'}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <GroundSelector
+                recommendations={orderedRecommendations}
+                selectedGroundId={selectedRec?.ground_id}
+                onSelect={setSelectedGroundId}
+                label="Select a ground to inspect on the map"
+              />
               <section className="panel map-panel" aria-label="Map of grounds and stations">
                 <MapView
                   grounds={data.grounds}
@@ -571,11 +592,17 @@ export default function App() {
                 title="How the air moved"
                 sub="Each line is one monitoring station. The dashed line is the selected ground's estimate."
               />
+              <GroundSelector
+                recommendations={orderedRecommendations}
+                selectedGroundId={selectedRec?.ground_id}
+                onSelect={setSelectedGroundId}
+                label="Select a ground to filter station trends"
+              />
               <section className="panel" aria-labelledby="trend-panel-title">
                 <div className="panel-head">
                   <div>
                     <p className="eyebrow">{selectedRec?.ground_name ?? 'All stations'}</p>
-                    <h3 id="trend-panel-title">Station AQI, recent readings</h3>
+                    <h3 id="trend-panel-title">Station readings over time</h3>
                   </div>
                   <span className="panel-note">
                     {chartUsesGroundStations
@@ -589,6 +616,7 @@ export default function App() {
                   stationIds={selectedStationIds}
                   highlightStationIds={selectedStationIds.slice(0, 3)}
                   estimateAqi={selectedRec?.estimated_aqi ?? null}
+                  pollutantEstimates={selectedRec?.pollutant_estimates}
                 />
               </section>
 
@@ -640,6 +668,13 @@ export default function App() {
                   </li>
                 ))}
               </ol>
+
+              <GroundSelector
+                recommendations={orderedRecommendations}
+                selectedGroundId={selectedRec?.ground_id}
+                onSelect={setSelectedGroundId}
+                label="Select a ground to inspect evidence"
+              />
 
               {selectedRec && (
                 <section className="panel" aria-labelledby="evidence-title">

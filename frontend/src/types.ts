@@ -81,6 +81,9 @@ export interface RecommendedWindow {
 export interface DisagreementInfo {
   level?: string;
   station_count?: number;
+  mean?: number | null;
+  median?: number | null;
+  std_dev?: number | null;
   spread?: number | null;
   outliers?: { station_id: string; value: number; modified_z_score?: number }[];
   warnings?: string[];
