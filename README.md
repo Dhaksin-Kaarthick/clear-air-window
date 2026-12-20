@@ -298,10 +298,10 @@ All responses are JSON with CORS headers. Readings keep their original timestamp
 
 ## 👥 Team
 
-Dhaksin Kaarthick
-Kavin J S
-Lohith Krishnan
-Jyothirmai Cheedella
+- Dhaksin Kaarthick
+- Kavin J S
+- Lohith Krishnan
+- Jyothirmai Cheedella
 
 
 ---
