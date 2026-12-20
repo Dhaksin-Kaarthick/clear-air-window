@@ -64,6 +64,21 @@ export default function GroundCard({ recommendation, selected, revealDelay = 0, 
         </span>
       </div>
 
+      <div className="card-meter" aria-hidden="true" title="CPCB AQI 0–300 scale · tick marks AQI 100 practice limit">
+        <span className="card-meter-track">
+          {aqi !== null && aqi !== undefined && (
+            <span
+              className="card-meter-fill"
+              style={{
+                width: `${Math.max(3, Math.min(100, (aqi / 300) * 100))}%`,
+                background: AQI_TONE_COLORS[tone],
+              }}
+            />
+          )}
+          <span className="card-meter-limit" />
+        </span>
+      </div>
+
       <dl className="card-facts">
         <div>
           <dt>Window</dt>

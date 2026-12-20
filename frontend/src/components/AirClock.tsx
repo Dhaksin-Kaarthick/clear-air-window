@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useCountUp } from '../hooks/useCountUp';
 import { AQI_TONE_COLORS, aqiCategory, aqiTone } from '../lib/aqi';
 
@@ -9,6 +10,7 @@ interface AirClockProps {
 
 const C = 140;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+const THRESHOLD_FRAC = 100 / 300; // AQI 100 practice threshold on the 0-300 inner ring
 
 function hourOf(hhmm: string | null | undefined): number | null {
   if (!hhmm) return null;
@@ -25,8 +27,9 @@ function pointAt(frac: number, radius: number): { x: number; y: number } {
   return { x: C + Math.sin(rad) * radius, y: C - Math.cos(rad) * radius };
 }
 
-/** 24-hour dial: the lime arc is the recommended practice window; the inner arc shows the AQI. */
+/** 24-hour dial: outer arc is the recommended practice window; inner arc shows the AQI (0-300). */
 export default function AirClock({ aqi, windowStart, windowEnd }: AirClockProps) {
+  const uid = useId().replace(/:/g, '');
   const tone = aqiTone(aqi);
   const toneColor = AQI_TONE_COLORS[tone];
   const aqiKnown = aqi !== null && aqi !== undefined && Number.isFinite(aqi);
@@ -34,7 +37,7 @@ export default function AirClock({ aqi, windowStart, windowEnd }: AirClockProps)
 
   const now = new Date();
   const nowFrac = (now.getHours() + now.getMinutes() / 60) / 24;
-  const nowPoint = pointAt(nowFrac, 122);
+  const nowPoint = pointAt(nowFrac, 118);
 
   const start = hourOf(windowStart);
   const end = hourOf(windowEnd);
@@ -49,6 +52,9 @@ export default function AirClock({ aqi, windowStart, windowEnd }: AirClockProps)
   }
 
   const aqiArc = aqiKnown ? Math.min(1, Math.max(0.02, (aqi as number) / 300)) : 0;
+  const threshIn = pointAt(THRESHOLD_FRAC, 84);
+  const threshOut = pointAt(THRESHOLD_FRAC, 102);
+  const threshLabel = pointAt(THRESHOLD_FRAC + 0.035, 74);
 
   return (
     <svg
@@ -62,6 +68,41 @@ export default function AirClock({ aqi, windowStart, windowEnd }: AirClockProps)
           : '24-hour air clock. No AQI estimate.'
       }
     >
+      <defs>
+        <radialGradient id={`dial-bg-${uid}`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor={toneColor} stopOpacity={aqiKnown ? '0.14' : '0.04'} />
+          <stop offset="68%" stopColor="#111a2b" stopOpacity="0.6" />
+          <stop offset="100%" stopColor="#0a0f1a" stopOpacity="0" />
+        </radialGradient>
+        <filter id={`arc-glow-${uid}`} x="-25%" y="-25%" width="150%" height="150%">
+          <feGaussianBlur stdDeviation="3.2" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+
+      {/* Subtle ambient dial face */}
+      <circle cx={C} cy={C} r="114" fill={`url(#dial-bg-${uid})`} />
+      <circle cx={C} cy={C} r="76" className="airclock-inner-ring" />
+
+      {/* Cardinal crosshairs inside inner dial */}
+      {[0, 0.25, 0.5, 0.75].map((frac) => {
+        const p1 = pointAt(frac, 70);
+        const p2 = pointAt(frac, 76);
+        return (
+          <line
+            key={`card-${frac}`}
+            x1={p1.x}
+            y1={p1.y}
+            x2={p2.x}
+            y2={p2.y}
+            className="airclock-cardinal"
+          />
+        );
+      })}
+
       {/* Hour ticks */}
       {HOURS.map((hour) => {
         const frac = hour / 24;
@@ -104,9 +145,22 @@ export default function AirClock({ aqi, windowStart, windowEnd }: AirClockProps)
           strokeDasharray={`${aqiArc} ${1 - aqiArc}`}
           strokeDashoffset="0"
           stroke={toneColor}
+          filter={`url(#arc-glow-${uid})`}
           transform={`rotate(-90 ${C} ${C})`}
         />
       )}
+
+      {/* AQI 100 practice threshold tick on inner ring */}
+      <line
+        x1={threshIn.x}
+        y1={threshIn.y}
+        x2={threshOut.x}
+        y2={threshOut.y}
+        className="airclock-limit-tick"
+      />
+      <text x={threshLabel.x} y={threshLabel.y + 3} textAnchor="middle" className="airclock-limit-label">
+        100
+      </text>
 
       {/* Practice window arc */}
       {windowArc && (
@@ -130,17 +184,18 @@ export default function AirClock({ aqi, windowStart, windowEnd }: AirClockProps)
         </text>
       )}
 
-      {/* Now marker */}
-      <circle cx={nowPoint.x} cy={nowPoint.y} r="4.6" className="airclock-now" />
+      {/* Now marker with pulse halo */}
+      <circle cx={nowPoint.x} cy={nowPoint.y} r="8.5" className="airclock-now-halo" />
+      <circle cx={nowPoint.x} cy={nowPoint.y} r="4.4" className="airclock-now" />
 
       {/* Centre reading */}
-      <text x={C} y={C - 44} textAnchor="middle" className="airclock-kicker">
+      <text x={C} y={C - 38} textAnchor="middle" className="airclock-kicker">
         EST. AQI
       </text>
-      <text x={C} y={C + 32} textAnchor="middle" className="airclock-value" fill={toneColor}>
+      <text x={C} y={C + 26} textAnchor="middle" className="airclock-value" fill={toneColor}>
         {shown !== null ? shown : '—'}
       </text>
-      <text x={C} y={C + 62} textAnchor="middle" className="airclock-cat">
+      <text x={C} y={C + 54} textAnchor="middle" className="airclock-cat">
         {aqiKnown ? aqiCategory(aqi).toUpperCase() : 'NO ESTIMATE'}
       </text>
     </svg>

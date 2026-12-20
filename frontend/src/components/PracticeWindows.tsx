@@ -78,6 +78,30 @@ export default function PracticeWindows({ recommendation }: PracticeWindowsProps
         </div>
       </div>
 
+      {windows.length > 0 && (
+        <div className="window-timeline" aria-hidden="true">
+          {windows.map((window) => {
+            const chosen = isRecommended(window);
+            const cls = statusClass(window.status);
+            return (
+              <div
+                key={`tl-${window.start}-${window.end}`}
+                className={`wt-block status-${cls} ${chosen ? 'is-recommended' : ''}`}
+              >
+                <span className="wt-time">
+                  {window.start}–{window.end}
+                </span>
+                <strong className="wt-val">
+                  {window.expected_aqi !== null && window.expected_aqi !== undefined
+                    ? `AQI ${window.expected_aqi}`
+                    : statusLabel(window.status)}
+                </strong>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {windows.length === 0 ? (
         <p className="empty-note">The engine did not return any practice-time windows for this ground.</p>
       ) : (

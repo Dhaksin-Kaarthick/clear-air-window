@@ -2,7 +2,7 @@
 
 React + TypeScript (Vite) briefing app for comparing cricket grounds and practice-time windows from nearby air-quality stations.
 
-The look is a **watermelon scoreboard**: a dark rind-green night ground, flesh-red accents, seed-brown ink, pale pith text and two rind greens for data. Type is a wide display face (Unbounded) over mono labels (Space Mono) and body text (Instrument Sans). It adds film grain, a rind-to-flesh colour strip, soft glows and a shine sweep on hover. The 24-hour air clock shows the recommended practice window as a red arc. It has five views: **Briefing**, **Grounds**, **Map**, **Trends** and **Method**.
+The look is a **professional slate dashboard**: deep navy surfaces, hairline borders, soft rounded cards, one blue accent and Inter for all text (JetBrains Mono for small numeric labels). AQI colours keep their meaning (green to red) and are never reused as decoration. Motion is subtle and stops for `prefers-reduced-motion`. It has five views: **Briefing**, **Grounds**, **Map**, **Trends** and **Method**.
 
 ## Features
 
@@ -69,7 +69,7 @@ The mock adapter (`src/api/mock.ts`) shifts the stored timestamps to the current
 
 ```text
 frontend/
-├── index.html                    # fonts (Unbounded, Space Mono, Instrument Sans) and favicon
+├── index.html                    # fonts (Inter, JetBrains Mono) and favicon
 ├── package.json
 ├── vite.config.ts
 ├── tsconfig.json
@@ -79,7 +79,7 @@ frontend/
 └── src/
     ├── main.tsx
     ├── App.tsx                   # views, hash routing, palette, shortcuts, toast
-    ├── styles.css                # scoreboard theme, layout, motion
+    ├── styles.css                # slate theme tokens, layout, motion, refinement layer at the end
     ├── types.ts                  # API response types
     ├── hooks/
     │   └── useCountUp.ts

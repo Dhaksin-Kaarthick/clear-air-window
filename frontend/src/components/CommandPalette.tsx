@@ -72,7 +72,21 @@ export default function CommandPalette({
       run: () => onSetView(view.id),
     }));
 
+    const topGround = grounds.find((ground) => ground.rank === 1);
+
     const actionItems: Item[] = [
+      ...(topGround
+        ? [
+          {
+            id: 'act-top-ground',
+            group: 'Actions' as const,
+            label: `Select #1 ground (${topGround.name})`,
+            hint: topGround.aqi !== null ? `AQI ${topGround.aqi} · cleanest` : 'Top ranked',
+            keywords: 'top best cleanest rank 1 ground',
+            run: () => onSelectGround(topGround.id),
+          },
+        ]
+        : []),
       {
         id: 'act-refresh',
         group: 'Actions',
@@ -224,10 +238,14 @@ export default function CommandPalette({
             <kbd>↵</kbd> select
           </span>
           <span>
-            <kbd>esc</kbd> close
+            <kbd>[</kbd>
+            <kbd>]</kbd> cycle grounds
           </span>
           <span>
-            <kbd>⌘K</kbd> or <kbd>/</kbd> open
+            <kbd>1</kbd>–<kbd>5</kbd> views
+          </span>
+          <span>
+            <kbd>esc</kbd> close
           </span>
         </div>
       </div>
